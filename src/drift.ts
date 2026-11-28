@@ -1,12 +1,7 @@
 import { isLight, mix, parseHex, rgbToHsl, type Rgb } from './color';
 import type { AccentColorDriftSettings } from './settings';
 
-const ACTIVE_CLASS = 'accent-color-drift';
-const LIGHT_ACCENT_CLASS = 'accent-color-drift-light';
-const DARK_ACCENT_CLASS = 'accent-color-drift-dark';
-const HUE_PROPERTY = '--accent-color-drift-h';
-const SATURATION_PROPERTY = '--accent-color-drift-s';
-const LIGHTNESS_PROPERTY = '--accent-color-drift-l';
+const ACCENT_PROPERTIES = ['--accent-h', '--accent-s', '--accent-l', '--text-on-accent'] as const;
 const STEPS_PER_TRANSITION = 600;
 const MAX_STEP_MS = 250;
 const ANIMATION_FRAME_MS = 20;
@@ -40,16 +35,14 @@ export function frameAt(settings: AccentColorDriftSettings, now: number): Frame 
 	};
 }
 
-interface AccentValues {
-	h: string;
-	s: string;
-	l: string;
-	light: boolean;
-}
+type AccentProperty = (typeof ACCENT_PROPERTIES)[number];
+type AccentValues = Record<AccentProperty, string>;
 
 class AccentOverride {
-	private readonly observer = new MutationObserver(() => this.syncTextOnAccent());
-	private light = false;
+	private readonly observer = new MutationObserver(() => this.onStyleChange());
+	private userValues: AccentValues | null = null;
+	private targetValues: AccentValues | null = null;
+	private writtenValues: AccentValues | null = null;
 
 	constructor(private readonly body: HTMLElement) {}
 
@@ -58,29 +51,48 @@ class AccentOverride {
 			this.remove();
 			return;
 		}
-		this.body.setCssProps({
-			[HUE_PROPERTY]: values.h,
-			[SATURATION_PROPERTY]: values.s,
-			[LIGHTNESS_PROPERTY]: values.l,
-		});
-		this.light = values.light;
-		this.body.toggleClass(LIGHT_ACCENT_CLASS, values.light);
-		this.syncTextOnAccent();
-		if (!this.body.hasClass(ACTIVE_CLASS)) {
-			this.body.addClass(ACTIVE_CLASS);
+		if (!this.userValues) {
+			this.userValues = this.readInline();
 			this.observer.observe(this.body, { attributes: true, attributeFilter: ['style'] });
 		}
+		this.write(values);
 	}
 
 	remove(): void {
 		this.observer.disconnect();
-		this.body.removeClasses([ACTIVE_CLASS, LIGHT_ACCENT_CLASS, DARK_ACCENT_CLASS]);
-		this.body.setCssProps({ [HUE_PROPERTY]: '', [SATURATION_PROPERTY]: '', [LIGHTNESS_PROPERTY]: '' });
+		if (this.userValues) {
+			this.body.setCssProps(this.userValues);
+		}
+		this.userValues = null;
+		this.targetValues = null;
+		this.writtenValues = null;
 	}
 
-	private syncTextOnAccent(): void {
-		const userTextOnAccent = this.body.style.getPropertyValue('--text-on-accent') !== '';
-		this.body.toggleClass(DARK_ACCENT_CLASS, !this.light && userTextOnAccent);
+	private write(values: AccentValues): void {
+		this.body.setCssProps(values);
+		this.targetValues = values;
+		this.writtenValues = this.readInline();
+	}
+
+	private onStyleChange(): void {
+		const { targetValues, writtenValues } = this;
+		if (!targetValues || !writtenValues) {
+			return;
+		}
+		const current = this.readInline();
+		if (ACCENT_PROPERTIES.every((name) => current[name] === writtenValues[name])) {
+			return;
+		}
+		this.userValues = current;
+		this.write(targetValues);
+	}
+
+	private readInline(): AccentValues {
+		const values = {} as AccentValues;
+		for (const name of ACCENT_PROPERTIES) {
+			values[name] = this.body.style.getPropertyValue(name);
+		}
+		return values;
 	}
 }
 
@@ -147,7 +159,7 @@ export class AccentDrifter {
 
 	private render(color: Rgb | null): void {
 		const values = color ? toAccentValues(color) : null;
-		const key = values ? `${values.h},${values.s},${values.l},${values.light}` : 'none';
+		const key = values ? ACCENT_PROPERTIES.map((name) => values[name]).join(',') : 'none';
 		if (key === this.lastKey) {
 			return;
 		}
@@ -160,5 +172,10 @@ export class AccentDrifter {
 
 function toAccentValues(color: Rgb): AccentValues {
 	const { h, s, l } = rgbToHsl(color);
-	return { h: h.toFixed(2), s: `${s.toFixed(2)}%`, l: `${l.toFixed(2)}%`, light: isLight(color) };
+	return {
+		'--accent-h': h.toFixed(2),
+		'--accent-s': `${s.toFixed(2)}%`,
+		'--accent-l': `${l.toFixed(2)}%`,
+		'--text-on-accent': isLight(color) ? 'var(--text-on-accent-inverted)' : '',
+	};
 }
