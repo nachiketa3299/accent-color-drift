@@ -1,0 +1,24 @@
+{
+  "name": "accent-color-drift",
+  "version": "0.1.0",
+  "description": "Smoothly shift your Obsidian accent color through a custom palette over time.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "version": "node version-bump.mjs && git add manifest.json versions.json"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "accent-color",
+    "theme"
+  ],
+  "author": "Ruzen",
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.14.4",
+    "typescript": "^5.9.0"
+  }
+}

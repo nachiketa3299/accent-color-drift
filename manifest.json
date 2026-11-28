@@ -1,0 +1,10 @@
+{
+  "id": "accent-color-drift",
+  "name": "Accent Color Drift",
+  "version": "0.1.0",
+  "minAppVersion": "1.13.0",
+  "description": "Smoothly shift your accent color through a custom palette over time.",
+  "author": "Ruzen",
+  "authorUrl": "https://github.com/nachiketa3299",
+  "isDesktopOnly": false
+}

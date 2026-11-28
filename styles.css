@@ -1,0 +1,13 @@
+body.accent-color-drift {
+	--accent-h: var(--accent-color-drift-h) !important;
+	--accent-s: var(--accent-color-drift-s) !important;
+	--accent-l: var(--accent-color-drift-l) !important;
+}
+
+body.accent-color-drift.accent-color-drift-light {
+	--text-on-accent: var(--text-on-accent-inverted) !important;
+}
+
+body.accent-color-drift.accent-color-drift-dark {
+	--text-on-accent: white !important;
+}
