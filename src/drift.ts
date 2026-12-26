@@ -5,6 +5,9 @@ const ACCENT_PROPERTIES = ['--accent-h', '--accent-s', '--accent-l', '--text-on-
 const STEPS_PER_TRANSITION = 600;
 const MAX_STEP_MS = 250;
 const ANIMATION_FRAME_MS = 20;
+const NATIVE_SYNC_INTERVAL_MS = 1000;
+const NATIVE_INTERFACE_CLASS = 'has-native-chrome';
+const NATIVE_SYNC_CLASS = 'accent-color-drift-sync';
 
 interface Frame {
 	color: Rgb | null;
@@ -101,6 +104,7 @@ export class AccentDrifter {
 	private lastKey = '';
 	private frameId: number | null = null;
 	private timeoutId: number | null = null;
+	private nativeSyncId: number | null = null;
 
 	constructor(private readonly getSettings: () => AccentColorDriftSettings) {}
 
@@ -120,9 +124,14 @@ export class AccentDrifter {
 
 	stop(): void {
 		this.cancel();
+		if (this.nativeSyncId !== null) {
+			window.clearTimeout(this.nativeSyncId);
+			this.nativeSyncId = null;
+		}
 		for (const override of this.overrides.values()) {
 			override.remove();
 		}
+		this.syncNativeInterface();
 		this.overrides.clear();
 	}
 
@@ -166,6 +175,28 @@ export class AccentDrifter {
 		this.lastKey = key;
 		for (const override of this.overrides.values()) {
 			override.apply(values);
+		}
+		this.scheduleNativeSync();
+	}
+
+	private nativeBodies(): HTMLElement[] {
+		return [...this.overrides.keys()].map((doc) => doc.body).filter((body) => body.hasClass(NATIVE_INTERFACE_CLASS));
+	}
+
+	private scheduleNativeSync(): void {
+		if (this.nativeSyncId !== null || this.nativeBodies().length === 0) {
+			return;
+		}
+		this.nativeSyncId = window.setTimeout(() => {
+			this.nativeSyncId = null;
+			this.syncNativeInterface();
+		}, NATIVE_SYNC_INTERVAL_MS);
+	}
+
+	private syncNativeInterface(): void {
+		for (const body of this.nativeBodies()) {
+			body.addClass(NATIVE_SYNC_CLASS);
+			body.removeClass(NATIVE_SYNC_CLASS);
 		}
 	}
 }
